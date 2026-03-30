@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -15,9 +14,34 @@
       min-height: 100vh;
     }
     .wrap { max-width: 860px; margin: 0 auto; }
-    .header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 24px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+    .header-left { display: flex; flex-direction: column; gap: 2px; }
     .title { font-size: 16px; font-weight: 500; color: #1a1a1a; }
     .subtitle { font-size: 12px; color: #888; }
+    .lang-switcher {
+      display: flex;
+      gap: 4px;
+      background: #f2f2f2;
+      border-radius: 8px;
+      padding: 3px;
+    }
+    .lang-btn {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 12px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      background: transparent;
+      color: #888;
+      transition: all 0.18s ease;
+      letter-spacing: 0.04em;
+    }
+    .lang-btn.active {
+      background: #fff;
+      color: #1a1a1a;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    }
     .chart { position: relative; }
     .month-row { display: flex; border-bottom: 0.5px solid #e0e0e0; padding-bottom: 8px; margin-bottom: 6px; }
     .month-cell { flex: 1; font-size: 11px; color: #999; text-align: center; letter-spacing: 0.03em; }
@@ -80,15 +104,21 @@
 <body>
 <div class="wrap">
   <div class="header">
-    <span class="title">Project timeline</span>
-    <span class="subtitle">01/04/2026 — 31/12/2026</span>
+    <div class="header-left">
+      <span class="title" id="main-title">Calendrier du projet</span>
+      <span class="subtitle">01/04/2026 — 31/12/2026</span>
+    </div>
+    <div class="lang-switcher">
+      <button class="lang-btn active" id="btn-fr" onclick="setLang('fr')">FR</button>
+      <button class="lang-btn" id="btn-en" onclick="setLang('en')">EN</button>
+    </div>
   </div>
   <div class="chart" id="chart">
     <div class="month-row" id="month-row"></div>
     <div id="phases"></div>
     <div class="footer">
-      <span class="date-label">April 2026</span>
-      <span class="date-label">December 2026</span>
+      <span class="date-label" id="footer-start"></span>
+      <span class="date-label" id="footer-end"></span>
     </div>
   </div>
 </div>
@@ -100,80 +130,141 @@
 </div>
 
 <script>
-const months = ['Avril','Mai','Juin','Juillet','Août','Sept.','Oct.','Nov','Déc.'];
-const TOTAL = 9;
+const i18n = {
+  fr: {
+    title: 'Calendrier du projet',
+    footerStart: 'Avril 2026',
+    footerEnd: 'Décembre 2026',
+    weeks: 'semaines',
+    months: ['Avril','Mai','Juin','Juillet','Août','Sept.','Oct.','Nov.','Déc.'],
+    phases: [
+      { name: 'AFR/AFO (8)',  desc: 'Ghana, Togo, Guinée Conakry, Cameroun, Sénégal, Côte d\'Ivoire, Gabon, Guinée Équatoriale' },
+      { name: 'AFR/MOI (8)',  desc: 'Tunisie, Maurice, Maroc, Algérie, Égypte, Éthiopie, Madagascar, Mozambique' },
+      { name: 'AFR/NG (1)',   desc: 'Nigéria' },
+      { name: 'AFR/ACE (8)',  desc: 'Malawi, Zambie, RDC, Congo, Ouganda, Kenya, Tanzanie, Zimbabwe' },
+      { name: 'AFR/ASNE (2)', desc: 'Afrique du Sud, Namibie' },
+      { name: 'APMO (5)',     desc: 'Cambodge, Fidji, Inde, Jordanie, Liban' },
+      { name: 'EOMC (7)',     desc: 'Caraïbes, Rép. Dominicaine, Polynésie, Jamaïque, Mayotte, Porto Rico, Réunion' },
+      { name: 'LUB (6)',      desc: 'Argentine, Brésil, Chili, Mexique, TEAFS, États-Unis' },
+    ]
+  },
+  en: {
+    title: 'Project Timeline',
+    footerStart: 'April 2026',
+    footerEnd: 'December 2026',
+    weeks: 'weeks',
+    months: ['April','May','June','July','Aug.','Sept.','Oct.','Nov.','Dec.'],
+    phases: [
+      { name: 'AFR/AFO (8)',  desc: 'Ghana, Togo, Guinea Conakry, Cameroon, Senegal, Ivory Coast, Gabon, Equatorial Guinea' },
+      { name: 'AFR/MOI (8)',  desc: 'Tunisia, Mauritius, Morocco, Algeria, Egypt, Ethiopia, Madagascar, Mozambique' },
+      { name: 'AFR/NG (1)',   desc: 'Nigeria' },
+      { name: 'AFR/ACE (8)',  desc: 'Malawi, Zambia, DRC, Congo, Uganda, Kenya, Tanzania, Zimbabwe' },
+      { name: 'AFR/ASNE (2)', desc: 'South Africa, Namibia' },
+      { name: 'APMO (5)',     desc: 'Cambodia, Fiji, India, Jordan, Lebanon' },
+      { name: 'EOMC (7)',     desc: 'Caribbean, Dominican Republic, Polynesia, Jamaica, Mayotte, Puerto Rico, Réunion' },
+      { name: 'LUB (6)',      desc: 'Argentina, Brazil, Chile, Mexico, TEAFS, USA' },
+    ]
+  }
+};
 
-// ✏️ EDIT HERE — fill in the desc field for each phase
-const phases = [
-   { name: 'AFR/AFO (8)',  start: 0,    dur: 1.5, weeks: 5,  color: '#939DA8', desc: 'Ghana, Togo, Guinée Conakry, Cameroun, Sénégal, Côte d’ivoire, Gabon, Guinée Equatoriale' },
-  { name: 'AFR/MOI (8)',  start: 1.45,    dur: 1.5,    weeks: 5,  color: '#939DA8', desc: 'Tunisie, Maurice, Maroc, Algérie, Egypte, Ethiopie, Madagascar, Mozambique' },
-  { name: 'AFR/NG (1)',   start: 2.80,    dur: 0.62, weeks: 0.62,  color: '#939DA8', desc: 'Nigéria' },
-  { name: 'AFR/ACE (8)',  start: 3.25,  dur: 1.5,    weeks: 5,  color: '#939DA8', desc: 'Malawi, Zambie, RDC, Congo, Ouganda, Kenya, Tanzanie, Zimbabwe' },
-  { name: 'AFR/ASNE (2)', start: 4.75,    dur: 0.90,  weeks: 1.25,  color: '#939DA8', desc: 'Afrique du sud, Namibie' },
-  { name: 'APMO (5)', start: 5.75, dur: 0.95,  weeks: 3.12,  color: '#939DA8', desc: 'Cambodge, Fidji, Inde, Jordanie, Liban' },
-  { name: 'EOMC (7)', start: 6.65,    dur: 1.35, weeks: 4.37,  color: '#939DA8', desc: 'Caraïbes, Rep Dominicaine, Polynésie, Jamaïque, Mayotte, Porto Rico, Réunion' },
-  { name: 'LUB (6)',  start: 7.85,  dur: 1.15,  weeks: 3.75,  color: '#939DA8', desc: 'Argentine, Brésil, Chili, Mexique, TEAFS, États-Unis' },
+const timings = [
+  { start: 0,    dur: 1.5,  weeks: 5    },
+  { start: 1.45, dur: 1.5,  weeks: 5    },
+  { start: 2.80, dur: 0.62, weeks: 0.62 },
+  { start: 3.25, dur: 1.5,  weeks: 5    },
+  { start: 4.75, dur: 0.90, weeks: 1.25 },
+  { start: 5.75, dur: 0.95, weeks: 3.12 },
+  { start: 6.65, dur: 1.35, weeks: 4.37 },
+  { start: 7.85, dur: 1.15, weeks: 3.75 },
 ];
 
-const monthRow = document.getElementById('month-row');
-months.forEach(m => {
-  const cell = document.createElement('div');
-  cell.className = 'month-cell';
-  cell.textContent = m;
-  monthRow.appendChild(cell);
-});
+const COLOR = '#939DA8';
+const TOTAL = 9;
+let currentLang = 'fr';
 
-const container = document.getElementById('phases');
-const tooltip = document.getElementById('tooltip');
+function buildChart(lang) {
+  const t = i18n[lang];
 
-phases.forEach(p => {
-  const row = document.createElement('div');
-  row.className = 'phase-row';
+  document.getElementById('main-title').textContent = t.title;
+  document.getElementById('footer-start').textContent = t.footerStart;
+  document.getElementById('footer-end').textContent = t.footerEnd;
+  document.documentElement.lang = lang;
 
-  const area = document.createElement('div');
-  area.className = 'bar-area';
-
-  for (let i = 0; i <= TOTAL; i++) {
-    const gl = document.createElement('div');
-    gl.className = 'grid-line';
-    gl.style.left = (i / TOTAL * 100) + '%';
-    area.appendChild(gl);
-  }
-
-  const bar = document.createElement('div');
-  bar.className = 'bar';
-  bar.style.left = (p.start / TOTAL * 100) + '%';
-  bar.style.width = (p.dur / TOTAL * 100) + '%';
-  bar.style.background = p.color;
-
-  const label = document.createElement('span');
-  label.textContent = p.name;
-
-  const wk = document.createElement('span');
-  wk.className = 'weeks';
-  wk.textContent = p.weeks + 'w';
-
-  bar.appendChild(label);
-  if (p.dur >= 1) bar.appendChild(wk);
-
-  area.appendChild(bar);
-  row.appendChild(area);
-  container.appendChild(row);
-
-  row.addEventListener('mouseenter', () => {
-    const startMonth = months[Math.floor(p.start)];
-    const endMonth = months[Math.min(Math.floor(p.start + p.dur), TOTAL - 1)];
-    document.getElementById('tt-name').textContent = p.name;
-    document.getElementById('tt-detail').textContent = `${startMonth} → ${endMonth}  ·  ${p.weeks} weeks`;
-    document.getElementById('tt-desc').textContent = p.desc || '';
-    tooltip.classList.add('show');
+  // Months
+  const monthRow = document.getElementById('month-row');
+  monthRow.innerHTML = '';
+  t.months.forEach(m => {
+    const cell = document.createElement('div');
+    cell.className = 'month-cell';
+    cell.textContent = m;
+    monthRow.appendChild(cell);
   });
-  row.addEventListener('mousemove', (e) => {
-    tooltip.style.left = (e.clientX + 14) + 'px';
-    tooltip.style.top = (e.clientY - 10) + 'px';
+
+  // Phases
+  const container = document.getElementById('phases');
+  container.innerHTML = '';
+
+  t.phases.forEach((p, i) => {
+    const tm = timings[i];
+    const row = document.createElement('div');
+    row.className = 'phase-row';
+
+    const area = document.createElement('div');
+    area.className = 'bar-area';
+
+    for (let g = 0; g <= TOTAL; g++) {
+      const gl = document.createElement('div');
+      gl.className = 'grid-line';
+      gl.style.left = (g / TOTAL * 100) + '%';
+      area.appendChild(gl);
+    }
+
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.style.left = (tm.start / TOTAL * 100) + '%';
+    bar.style.width = (tm.dur / TOTAL * 100) + '%';
+    bar.style.background = COLOR;
+
+    const label = document.createElement('span');
+    label.textContent = p.name;
+
+    const wk = document.createElement('span');
+    wk.className = 'weeks';
+    wk.textContent = tm.weeks + 'w';
+
+    bar.appendChild(label);
+    if (tm.dur >= 1) bar.appendChild(wk);
+
+    area.appendChild(bar);
+    row.appendChild(area);
+    container.appendChild(row);
+
+    const tooltip = document.getElementById('tooltip');
+    row.addEventListener('mouseenter', () => {
+      const months = t.months;
+      const startMonth = months[Math.floor(tm.start)];
+      const endMonth = months[Math.min(Math.floor(tm.start + tm.dur), TOTAL - 1)];
+      document.getElementById('tt-name').textContent = p.name;
+      document.getElementById('tt-detail').textContent = `${startMonth} → ${endMonth}  ·  ${tm.weeks} ${t.weeks}`;
+      document.getElementById('tt-desc').textContent = p.desc || '';
+      tooltip.classList.add('show');
+    });
+    row.addEventListener('mousemove', (e) => {
+      tooltip.style.left = (e.clientX + 14) + 'px';
+      tooltip.style.top = (e.clientY - 10) + 'px';
+    });
+    row.addEventListener('mouseleave', () => tooltip.classList.remove('show'));
   });
-  row.addEventListener('mouseleave', () => tooltip.classList.remove('show'));
-});
+}
+
+function setLang(lang) {
+  currentLang = lang;
+  document.getElementById('btn-fr').classList.toggle('active', lang === 'fr');
+  document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+  buildChart(lang);
+}
+
+buildChart('fr');
 </script>
 </body>
 </html>
